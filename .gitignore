@@ -1,0 +1,24 @@
+# runtime state / data
+meta.db
+meta.db-*
+parity/
+stage/
+*.part
+
+# build outputs / big binaries (bring your own: onnxruntime-android.aar, android.jar)
+apk/build/
+apk/lib/
+apk/onnxruntime-android.aar
+apk/ort_extract/
+apk/ort_classes.jar
+apk/phonefs.keystore
+apk/*.args
+
+# python
+__pycache__/
+*.pyc
+
+# scratch / experiment scripts and test assets
+_*
+*.zst
+*.pt
