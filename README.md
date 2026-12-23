@@ -46,8 +46,8 @@ Multi-device file manager 是一个 mini 分布式文件系统：把旧手机（
 * [CLI 主程序 phonefs.py](phonefs.py)
 * [Android APK 源码](apk/src/com/yu/phonefs/MainActivity.java) · [构建脚本](apk/build.sh)
 * [MCP server](phonefs_mcp.py) · [GUI](phonefs_gui.py)
-* [cosflow 清洗管线](../cosflow/README.md) — 固定文件夹 clean + CLIP + inpaint
-* [3FS 学习笔记](../3FS/STUDY_NOTES.md) — 从 3FS 学到的设计
+* cosflow 清洗管线（不在本仓库）— 固定文件夹 clean + CLIP + inpaint
+* 3FS 学习笔记（不在本仓库）— 从 3FS 学到的设计
 
 更细的实测数据、踩坑和 bug 记录都在 [DEVLOG.md](DEVLOG.md)。
 
