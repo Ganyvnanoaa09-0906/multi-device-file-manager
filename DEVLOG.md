@@ -53,7 +53,7 @@ py -3.11 phonefs.py repair
 - `D:\work\_tools\jxlpack.py` — 图像 7z→JXL 重打包
 - `D:\work\research\CPU_FORGE_TECHNICAL_REPORT.md`
 
-## 测速分级（2026-12-22 晚，雨的点子）
+## 测速分级
 - phonefs probe --mb 16：对每个 HTTP_BASE 测 **PUT** 和 **GET** 速度（随机数据，测完 DELETE），结果存 SQLite links(name, wr_mbs, rd_mbs, tier, probed_at)
 - 分级：**A** write ≥15 MB/s（热数据/主副本）· **B** ≥3（普通）· **C** <3（只当慢速归档，put 时排除）
 - 首次 put 时 links 为空 → 自动先 probe
