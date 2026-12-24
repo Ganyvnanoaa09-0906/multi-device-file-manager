@@ -19,9 +19,10 @@ Multi-device file manager 是一个 mini 分布式文件系统：把旧手机（
 
 - 多种负载
   - **数据集分发 / 训练就绪**：jpg → 512 q90 → `.pt` chunk（`jpegs/names/size/quality/count/chunk`），直接从 phonefs 拉数据、内存里打包完给训练。
+  - **数据集清洗**：主力是 **PC**（cosflow：固定文件夹 clean + CLIP 筛选 + inpaint 都在本机做）；手机只是辅助 —— 存/传数据，外加 `/convert`、`/clip` 两个便捷小端点。
   - **去重 / 校验**：`put` 自动 dedupe，`scrub` 全量 sha256 校验。
-  - **节点端计算**（当前 APK 实现）：`/convert`（EXIF 转正 → min-side 320 → 中心裁方 → 512 → JPEG q90）、`/clip`（CLIP ViT-B/32 图像编码，512 维 float32）。
-  - **普通文件存储**：`put` 任意文件，`--zstd` 可选文本压缩（文本 ~2.7–3.0×）。
+  - **手机端小工具**（当前 APK 实现，辅助）：`/convert`（EXIF 转正 → min-side 320 → 中心裁方 → 512 → JPEG q90）、`/clip`（CLIP ViT-B/32 图像编码，512 维 float32）。
+  - **普通文件存储**：`put` 任意文件，默认 **zstd** 压缩（level 3；压不动就原样存），`--no-zstd` 可关 —— 硬盘快满，默认省地方（文本 ~2.7–3.0×）。
 
 ```
                            PC: phonefs.py (CLI)
@@ -103,7 +104,7 @@ phonefs/
 
 ## Install dependencies
 
-- **PC**：Windows 10/11 + Python 3.11。核心只用标准库；`put --zstd` 需要 `zstandard`；cosflow 的 CLIP/inpaint 还需要 pillow、numpy、torch、diffusers 等。
+- **PC**：Windows 10/11 + Python 3.11。核心只用标准库；`put` 默认走 zstd 压缩 → 需要 `zstandard`（`--no-zstd` 则不用）；cosflow 的 CLIP/inpaint 还需要 pillow、numpy、torch、diffusers 等。
 - **节点（当前 Android APK 实现）**：Android 6.0+（minSdk 23），targetSdk 34，**arm64**（`/clip` 的 ONNX Runtime 只打了 arm64-v8a 的 so）。接口只是 HTTP chunk API —— 换 iPhone / 另一台电脑，只需要实现同一套端点。
 - **工具**：adb（platform-tools）。
 - **构建 APK**：JDK 17、Android **build-tools 34**（d8 要能读 Java 17 class）、`android.jar`（API 29）、`onnxruntime-android.aar`。
@@ -160,7 +161,7 @@ set PHONEFS_TRANSPORT=http
 set PHONEFS_HTTP=http://127.0.0.1:8787,http://127.0.0.1:8789
 py -3.11 phonefs.py status
 py -3.11 phonefs.py connect --mb 8        :: ping + probe(测速) → links.tier
-py -3.11 phonefs.py put D:\x.jpg --name x --zstd
+py -3.11 phonefs.py put D:\x.jpg --name x          :: 默认 zstd(3) 压缩
 py -3.11 phonefs.py get x D:\x.out
 ```
 
@@ -183,7 +184,7 @@ py -3.11 phonefs.py get x D:\x.out
 
 ```
 py -3.11 phonefs.py status
-py -3.11 phonefs.py put <file> [--name NAME] [--force] [--zstd [LEVEL]]
+py -3.11 phonefs.py put <file> [--name NAME] [--force] [--zstd [LEVEL]] [--no-zstd]
 py -3.11 phonefs.py ls
 py -3.11 phonefs.py get <name> [out] [--no-ec]
 py -3.11 phonefs.py rm <name>
@@ -199,6 +200,7 @@ py -3.11 phonefs.py discover [--timeout 3]
 - `rm` 只把文件标 recycled，`gc` 才真删无引用 chunk（并顺手删本机 parity）；`gc` 还会扫各台 `/list` 的孤儿块。
 - `put` 默认 2 副本（`REPL`）；一台传失败 → 整体失败、文件**不登记** → 重跑同一 put 即可补齐（内容寻址幂等）。
 - `scrub` 逐 chunk sha256 验证；`repair` 缺副本时从有货的节点补一份（HTTP 走 `/batch`）。
+- `put` **默认压缩**：zstd level 3（`--zstd N` 调 level、`--no-zstd` 关）；压不动（<5% 收益）就原样存，`codec` 记在 `files.codec`，`get` 自动解。
 
 ## Roadmap
 

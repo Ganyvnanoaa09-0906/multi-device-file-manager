@@ -5,7 +5,7 @@
 
 ## 状态（2026-12-22 v0.1 MVP 已跑通）
 
-- 节点：**Huawei nova 5i Pro** `SPN-AL00`，serial `H8BGL21406000011`，Android 10，`/data/media` 111 GB，剩 ~14.9 GB
+- 节点：**Huawei nova 5i Pro** `SPN-AL00`，serial `<huawei-serial>`，Android 10，`/data/media` 111 GB，剩 ~14.9 GB
 - 传输：**adb (USB)** —— `adb push` / `adb exec-out cat`
 - 元数据：`D:\work\phonefs\meta.db`（SQLite，WAL）
 - 手机端：`/sdcard/phonefs/chunks/<sha256>`（512 KiB 一个 chunk，扁平目录）
@@ -88,19 +88,19 @@ py -3.11 phonefs.py repair
 
 ## 2026-12-23 晚些：局域网发现 + P2P 探路结论（收摊）
 - mDNS 发现已实现: 安卓 NsdManager 注册 _phonefs._tcp (端口 8788); PC 侧 phonefs.py discover (zeroconf) / PHONEFS_HTTP=auto → 自动拿 http://ip:8788 当 HTTP_BASES。同校园网实测 pong 40ms。
-- WiFi Direct (安卓 createGroup→GO): PC netsh 连 DIRECT-ZM-nova 5i Pro 得 192.168.49.227, ping 3ms, TCP 8788 OK (15ms), HTTP 200; 4线程64MB 12.0 MB/s。**但 Windows 因为 DIRECT 没互联网，过几秒自动切回 14-A512** → 不作产品路径。
+- WiFi Direct (安卓 createGroup→GO): PC netsh 连 <wifi-direct-ssid> 得 <lan-ip>, ping 3ms, TCP 8788 OK (15ms), HTTP 200; 4线程64MB 12.0 MB/s。**但 Windows 因为 DIRECT 没互联网，过几秒自动切回 <wifi-ssid>** → 不作产品路径。
   （之前误判 "ICMP通TCP不通" 是因为测的时候 Windows 已切回校园网。）
-- LocalOnlyHotspot (Android 8+): 需 location_mode=3 + FINE_LOCATION; SSID AndroidShare_xxxx 随机, wlan0 192.168.43.1; PC 得 192.168.43.128 ping 3ms; UDP echo 4-7ms 通. 同样有 Windows 自动切回的问题 → 不走。
+- LocalOnlyHotspot (Android 8+): 需 location_mode=3 + FINE_LOCATION; SSID AndroidShare_xxxx 随机, wlan0 <lan-ip>; PC 得 <lan-ip> ping 3ms; UDP echo 4-7ms 通. 同样有 Windows 自动切回的问题 → 不走。
 - WinRT WiFiDirectDevice 枚举 Android GO: count 0 (看不到)。
-- WinRT WiFiDirectAdvertisementPublisher (PC 当广告主, legacy SSID phonefs-pc): Android discoverPeers 能看到 DESKTOP-K05F44Q → connect(WPS PBC) onSuccess → wpa_supplicant WAIT_PEER_CONNECT timeout（SupportedConfigurationMethods 空, PowerShell 加不进 PushButton）→ 未通。
+- WinRT WiFiDirectAdvertisementPublisher (PC 当广告主, legacy SSID <hotspot-ssid>): Android discoverPeers 能看到 <pc-hostname> → connect(WPS PBC) onSuccess → wpa_supplicant WAIT_PEER_CONNECT timeout（SupportedConfigurationMethods 空, PowerShell 加不进 PushButton）→ 未通。
 - APK 现在有开关: 文件 loh.flag → 开 LocalOnlyHotspot; p2p.flag → createGroup; p2p.cmd = discover|connect <mac> → P2P discover/connect。默认都没有 → 只跑 HTTP server + NSD。
 - 结论: 不动用户网络的仅 USB adb (33.5, +同网WiFi 49.9) 与 同网 mDNS (校园 10.5)。热点/P2P/LOH 都是实验，不进产品。
 
 ## 2026-12-23 训练侧：读的并发/预取 + checkpoint 去重
 - cmd_get (HTTP): 有界窗口并发预取 — ThreadPoolExecutor, W = PHONEFS_GET_WORKERS 默认 8, pending 窗口 2W; 按 seq 顺序写 .phonefs.part → os.replace. adb transport 保持顺序读。
-- 读性能 (64MB/128 chunks, 同一热点 WiFi base http://192.168.137.207:8788):
+- 读性能 (64MB/128 chunks, 同一热点 WiFi base http://<huawei-ip>:8788):
   workers 1 → 10.77s (6.2 MB/s); 4 → 4.46s (15.0); 8 → 3.10s (21.6); 16 → 3.47s (19.3)。sha 全对。
-- 双 base (USB forward 127.0.0.1:8787 + 热点 192.168.137.207:8788) + EC hedged read: w4 1.20s; **w8 1.07s (62.7 MB/s)**; w16 1.10s。
+- 双 base (USB forward 127.0.0.1:8787 + 热点 <huawei-ip>:8788) + EC hedged read: w4 1.20s; **w8 1.07s (62.7 MB/s)**; w16 1.10s。
 - checkpoint 去重: 改 3 个字节 (3 个 chunk) 的副本 put 成新名字 → "3 new uploaded, 125 dedupe" in 0.2s (128 chunks 64MB)。content-addressed chunk 天然去重已生效。
 - 结论: 训练 reading 路径 done (get 并发预取 + EC hedge)；读能跑到 ~63 MB/s (双链路)。
 
@@ -158,7 +158,7 @@ py -3.11 phonefs.py repair
 - cosflow v2: --clip (clip_classify.py: 4类 zero-shot: 0 人像/1 文字图/2 拼贴/3 非人物, 非0→reject), --inpaint (wm_detect→mask→venv_dml sd_inpaint_run.py→覆盖 out); 实测 --inpaint on 006GBLm…: 自动检测→170.4s rc0→水印无 (薄 mask 时 SD 生成有点小白块瑕疵; 之前手画大 mask 的版本更干净).
 - pack_pt.py: out\*.jpg → pt\chunk_XX.pt (dict: jpegs/names/size/quality/count/chunk, 同 _mk_sr512_chunk) + split.json (seed 20240101, val 0.1). 1张测通.
 - CLIP 验证: 人像→0, 手机截图→1 (文字图), 拼贴→2; 非人物类没找到样本未测. 平板掉线没测 /clip 速度.
-- phonefs links 删了旧校园网 10.253.72.151 那一行.
+- phonefs links 删了旧校园网 <campus-ip> 那一行.
 
 ## 2026-12-23 19:20 马赛克自动检测 mosaic_detect.py
 - 启发式: 对 s∈{8,12,16,20,24,32}: 块内平均偏差 err<0.5 且 块边界对比 bd>10, 连通域>=12 块 -> bbox (+pad4).
@@ -184,16 +184,16 @@ py -3.11 phonefs.py repair
 
 ## 2026-12-23 20:20 APK UI 中文化
 - MainActivity: 按钮 "启动服务（8788 端口）"/"停止服务"; 状态 "运行中 · 端口 8788" "存储目录：" "剩余空间 N MB" / "已停止" / "启动失败："; 应用名 "phonefs 手机存储".
-- 已装: 平板 HA1ZFFXY (adb install -r, 截图确认中文 OK), 红米 JFTSKJYSPRFYOZZS (adb install 被拒 -> 用 am start INSTALL_PACKAGE 老办法装上了, 截图确认).
-- 华为 H8BGL21406000011: adb 里没有 (mDNS 有广播但 connect 192.168.137.207:44757 被拒), 只有 HTTP 192.168.137.207:8788 的 pong -> 中文版还没装到华为.
+- 已装: 平板 <tablet-serial> (adb install -r, 截图确认中文 OK), 红米 <redmi-serial> (adb install 被拒 -> 用 am start INSTALL_PACKAGE 老办法装上了, 截图确认).
+- 华为 <huawei-serial>: adb 里没有 (mDNS 有广播但 connect <huawei-ip>:44757 被拒), 只有 HTTP <huawei-ip>:8788 的 pong -> 中文版还没装到华为.
 - 重启过 adb server: 平板 forward 已重新加回 (tcp:8787->8788).
 
-- 20:24 华为 adb 上线 -> adb install -r 中文版成功, 截图确认 'phonefs 手机存储' 中文 UI; http 192.168.137.207:8788 pong. 三台(平板/红米/华为)中文版都装上了. 红米此刻又不在 adb.
+- 20:24 华为 adb 上线 -> adb install -r 中文版成功, 截图确认 'phonefs 手机存储' 中文 UI; http <huawei-ip>:8788 pong. 三台(平板/红米/华为)中文版都装上了. 红米此刻又不在 adb.
 
 - 20:30 中文 APK 基本测试: ping 平板/华为 OK; 5MB put 0.3s (10 chunks) -> get 0.15s, sha 对; ls/where/rm/gc OK. 顺手修了 where: HTTP 模式 replicas.node 老写 devs[0] (H8BGL) 假标签 → 现在记真正收这组的 base (gbase), where 显示 http://127.0.0.1:8787. /stat 核对: 平板 10, 华为 0 (小文件 3 组都按权重给平板, 正常). 测完已清.
 
 ## 2026-12-23 20:40 300 文件随机存到不同设备 (测试)
-- 从 F:\weibo_cos\_cos_clean\keep 随机抽 300 张 jpg (seed 20261223), 每个文件用 random 选一台 (tablet 127.0.0.1:8787 / Huawei 192.168.137.207:8788) 单独 phonefs put.
+- 从 F:\weibo_cos\_cos_clean\keep 随机抽 300 张 jpg (seed 20261223), 每个文件用 random 选一台 (tablet 127.0.0.1:8787 / Huawei <huawei-ip>:8788) 单独 phonefs put.
 - 结果: 300 ok 0 fail, 238.7 MB, 552s (每个文件一个子进程 ~1.8s, 够慢), 分配 156 tablet / 144 Huawei 文件.
 - /stat: 平板 322 chunks, 华为 290 chunks, 共 612 chunks / 0.24GB; phonefs status 300 live files.
 - 随机 5 个 get 回来 sha256 对 ✓.
@@ -225,7 +225,7 @@ py -3.11 phonefs.py repair
 ## 2026-12-23 21:20 极端: 传输到一半设备突然挂
 - put 中途华为挂 (前 2 组成功, 之后 _http_batch 返回 False): SystemExit 'put 未完成: ... 13/15 组没传上', DB 未登记该文件 (files 0 / chunks 1252), 但 平板 +60 chunks / 华为 +8 = 孤儿块. 重跑同一 put -> 3.1s 成功 15/15, 1312/1312, get sha ✓ (内容寻址幂等).
 - get 中途华为挂 (20 次 GET 后返回 None): 成功 0.68s, sha ✓; 中途平板挂: 1.40s, sha ✓ (靠 2 副本 + hedge).
-- adb 断 (adb -s HA1ZFFXY forward --remove tcp:8787): 平板 base refused -> get 走华为仍成功 2.75s (vs 0.56s) sha ✓; 恢复 forward 后正常.
+- adb 断 (adb -s <tablet-serial> forward --remove tcp:8787): 平板 base refused -> get 走华为仍成功 2.75s (vs 0.56s) sha ✓; 恢复 forward 后正常.
 - 修复: (1) HTTP 模式不再要求 devices() 非空 (以前 adb 全断会 '没有在线手机' 挡住 put) — devices=[] 测 put OK. (2) cmd_gc 加孤儿清扫: 读每个 base /list 对比 DB, 删除 DB 没有的块 — 注入 orphan -> 'gc: swept 1 orphan chunk(s)' ✓. (3) put 失败提示改友好.
 - 清完: 600 files / 1252 chunks / 2504 replicas (2x), 两台各 1252.
 
@@ -241,8 +241,8 @@ py -3.11 phonefs.py repair
 
 ## 2026-12-23 21:30 收工前代码复查
 - FIX(真 bug): cmd_repair HTTP 模式原本不懂 base URL → 把 adb serial 当 node、往 /sdcard/phonefs/chunks (旧 adb 路径) push + 写错 replicas.node. 已加 HTTP 分支: 按 HTTP_BASES 判缺 → _http_batch 补 → replicas(node=base). 离线 monkeypatch 单测通过 (a→b 补齐).
-- FIX(状态): 重启后 DB replicas.node/links.name 还是老华为 WiFi URL 192.168.137.207:8788, 而 HTTP_BASES 现在是 127.0.0.1:8789 → 已 UPDATE 为 http://127.0.0.1:8789 (1652 + 1652).
+- FIX(状态): 重启后 DB replicas.node/links.name 还是老华为 WiFi URL <huawei-ip>:8788, 而 HTTP_BASES 现在是 127.0.0.1:8789 → 已 UPDATE 为 http://127.0.0.1:8789 (1652 + 1652).
 - 小: pyflakes — unused import json; cmd_probe 里 good 计算后没用(读校验失败不报) 仅记录.
 - 尝试真机删 1 条 replicas 验证 repair 时设备又掉线(adb devices 空) → 已把删的行补回 (3304). 现状 601/1652/3304, integrity ok. 设备现在 offline: forward 要重加.
 
-- 21:40 华为 WiFi 又通 (192.168.137.207:8788, /stat 1652) → 把 node URL 改回 WiFi URL. 平板离线(8787 dead) 只走华为: get bigwrite200 10.68s sha ✓; 删 1 条华为 replica 行 → 修好的 HTTP repair: 1 replica added → 3304 ✓. 不用平板。
+- 21:40 华为 WiFi 又通 (<huawei-ip>:8788, /stat 1652) → 把 node URL 改回 WiFi URL. 平板离线(8787 dead) 只走华为: get bigwrite200 10.68s sha ✓; 删 1 条华为 replica 行 → 修好的 HTTP repair: 1 replica added → 3304 ✓. 不用平板。

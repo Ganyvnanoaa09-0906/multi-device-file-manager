@@ -265,7 +265,7 @@ def cmd_put(con, a):
     mt = os.path.getmtime(path)
     codec = ""
     zlvl = getattr(a, "zstd", None)
-    if zlvl is not None:
+    if zlvl:
         import zstandard
         ztmp = path + ".phonefs.zst"
         with open(path, "rb") as fi, open(ztmp, "wb") as fo:
@@ -810,7 +810,10 @@ def main():
     sub.add_parser("status")
     p = sub.add_parser("put"); p.add_argument("file"); p.add_argument("--name", default=None)
     p.add_argument("--force", action="store_true")
-    p.add_argument("--zstd", nargs="?", const=3, default=None, type=int)
+    p.add_argument("--zstd", nargs="?", const=3, default=3, type=int,
+                   help="zstd level (default 3; 0 = no compression)")
+    p.add_argument("--no-zstd", dest="zstd", action="store_const", const=None,
+                   help="disable compression")
     sub.add_parser("ls")
     p = sub.add_parser("get"); p.add_argument("name"); p.add_argument("out", nargs="?")
     p.add_argument("--no-ec", action="store_true")
