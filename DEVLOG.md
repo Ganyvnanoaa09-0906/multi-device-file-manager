@@ -190,7 +190,7 @@ py -3.11 phonefs.py repair
 
 - 20:24 华为 adb 上线 -> adb install -r 中文版成功, 截图确认 'phonefs 手机存储' 中文 UI; http <huawei-ip>:8788 pong. 三台(平板/红米/华为)中文版都装上了. 红米此刻又不在 adb.
 
-- 20:30 中文 APK 基本测试: ping 平板/华为 OK; 5MB put 0.3s (10 chunks) -> get 0.15s, sha 对; ls/where/rm/gc OK. 顺手修了 where: HTTP 模式 replicas.node 老写 devs[0] (H8BGL) 假标签 → 现在记真正收这组的 base (gbase), where 显示 http://127.0.0.1:8787. /stat 核对: 平板 10, 华为 0 (小文件 3 组都按权重给平板, 正常). 测完已清.
+- 20:30 中文 APK 基本测试: ping 平板/华为 OK; 5MB put 0.3s (10 chunks) -> get 0.15s, sha 对; ls/where/rm/gc OK. 顺手修了 where: HTTP 模式 replicas.node 老写 devs[0] (<huawei-serial>) 假标签 → 现在记真正收这组的 base (gbase), where 显示 http://127.0.0.1:8787. /stat 核对: 平板 10, 华为 0 (小文件 3 组都按权重给平板, 正常). 测完已清.
 
 ## 2026-12-23 20:40 300 文件随机存到不同设备 (测试)
 - 从 F:\weibo_cos\_cos_clean\keep 随机抽 300 张 jpg (seed 20261223), 每个文件用 random 选一台 (tablet 127.0.0.1:8787 / Huawei <huawei-ip>:8788) 单独 phonefs put.
